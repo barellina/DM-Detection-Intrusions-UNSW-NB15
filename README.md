@@ -15,7 +15,7 @@ Un **système de détection d'intrusions (IDS)** surveille le trafic d'un résea
 **Objectifs scientifiques**
 - Explorer et nettoyer les données (statistiques descriptives, distributions, corrélations).
 - Réaliser des tests statistiques justifiés : normalité (Shapiro-Wilk), comparaison de deux groupes (Mann-Whitney U), comparaison de plusieurs groupes (Kruskal-Wallis), lien entre variables catégorielles (Chi² et V de Cramér) et corrélation de Spearman.
-- Comparer les algorithmes de classification du cours : Zero-R (référence), K-NN, arbre de décision, Random Forest, Naïve Bayes et SVM.
+- Comparer les algorithmes de classification du cours : Zero-R (référence), K-NN, arbre de décision, Random Forest, Naïve Bayes et SVM, étendu au modèle de boosting **XGBoost**.
 - Optimiser les hyperparamètres par validation croisée (`GridSearchCV` ou `RandomizedSearchCV`, K ≥ 5) et évaluer avec des métriques adaptées au déséquilibre des classes (F1, ROC-AUC, matrices de confusion).
 
 **Objectifs applicatifs**
@@ -181,6 +181,7 @@ Résultats sur le jeu de test (82 332 lignes), triés par F1-score décroissant 
 | Modèle | Accuracy | Precision | Recall | F1-score | ROC-AUC |
 |---|---|---|---|---|---|
 | Random Forest | 0,8728 | 0,8196 | 0,9860 | 0,8951 | 0,9796 |
+| **XGBoost (optimisé)** | 0,8728 | 0,8209 | 0,9834 | 0,8949 | **0,9839** |
 | Random Forest (optimisé) | 0,8708 | 0,8159 | 0,9882 | 0,8939 | 0,9824 |
 | Arbre de décision (optimisé) | 0,8718 | 0,8297 | 0,9651 | 0,8923 | 0,9135 |
 | Arbre de décision | 0,8629 | 0,8241 | 0,9549 | 0,8847 | 0,8550 |
@@ -194,6 +195,8 @@ Résultats sur le jeu de test (82 332 lignes), triés par F1-score décroissant 
 | Naïve Bayes Bernoulli (défaut) | 0,7478 | 0,8418 | 0,6674 | 0,7445 | 0,8173 |
 | Zero-R (référence) | 0,5506 | 0,5506 | 1,0000 | 0,7102 | 0,5000 |
 
+XGBoost (optimisé) obtient le **meilleur ROC-AUC de tous les modèles testés (0,9839)** et un F1-score quasi identique à celui du Random Forest, pour un temps d'entraînement nettement plus court (5,1 s contre 21 à 32 s pour le Random Forest). Sa matrice de confusion (82 332 lignes de test) : 27 275 vrais négatifs, 9 725 faux positifs, 751 faux négatifs, 44 581 vrais positifs (taux de fausses alarmes de 26,3 %, légèrement meilleur que le Random Forest optimisé).
+
 ### Choix d'optimisation des hyperparamètres
 
 Chaque modèle réglable est optimisé par `GridSearchCV` (grille exhaustive) ou `RandomizedSearchCV` (tirage aléatoire), avec validation croisée stratifiée à **5 plis** et le F1-score comme critère (Zero-R est exempté, conformément au cahier des charges). Pour K-NN, le Random Forest et le SVM, dont le coût de calcul est élevé, la recherche est faite sur un sous-échantillon stratifié du jeu d'entraînement, puis le meilleur réglage est réentraîné sur l'ensemble du train (K-NN, Random Forest) ou sur 50 000 lignes (SVM) avant l'évaluation finale sur le test.
@@ -206,11 +209,12 @@ Chaque modèle réglable est optimisé par `GridSearchCV` (grille exhaustive) ou
 | K-NN | sous-échantillon de 20 000 | `metric=manhattan, n_neighbors=21, weights=distance` | 0,9568 |
 | Random Forest | sous-échantillon de 40 000 | `n_estimators=300, max_depth=30, min_samples_leaf=2, max_features=sqrt, class_weight=None` | 0,9639 |
 | SVM | sous-échantillon de 6 000 | `kernel=rbf, C=10, gamma=0.01` | 0,9559 |
+| XGBoost | sous-échantillon de 40 000 | `n_estimators=200, max_depth=10, learning_rate=0.1, subsample=1.0, colsample_bytree=1.0` | **0,9655** |
 
 Ces scores de validation croisée (environ 0,96 pour les quatre meilleurs modèles) sont nettement supérieurs aux scores du test (environ 0,89) : cet écart est analysé dans le rapport scientifique (`docs/Rapport_MiniProject.pdf`, section 6.5) et rapproché de deux causes possibles, non exclusives : 38,6 % de lignes dupliquées dans l'entraînement (une ligne et sa copie peuvent se retrouver dans deux plis différents de la validation croisée) et le changement de proportion d'attaques entre l'entraînement et le test (68,1 % contre 55,1 %).
 
 ### Conclusion
 
-Le **Random Forest optimisé** est le modèle retenu pour l'application : il obtient le meilleur ROC-AUC (0,9824), un rappel élevé (98,8 %) et un F1-score (0,8939) statistiquement équivalent au meilleur résultat, sans avoir besoin de parcourir les données d'entraînement à chaque prédiction (contrairement à K-NN et au SVM). Les modèles à base d'arbres (Random Forest, arbre de décision) dominent largement Naïve Bayes, dont l'hypothèse d'indépendance des variables est peu réaliste ici.
+Le **Random Forest optimisé** reste pour l'instant le modèle intégré à l'application, car il a été le premier validé dans l'interface Streamlit. **XGBoost (optimisé)**, ajouté dans un second temps, obtient cependant d'aussi bons résultats (F1 quasi identique, meilleur ROC-AUC, 4 à 6 fois plus rapide à entraîner) et constitue un candidat sérieux pour une future version de l'application. Les modèles à base d'arbres (Random Forest, arbre de décision, XGBoost) dominent largement Naïve Bayes, dont l'hypothèse d'indépendance des variables est peu réaliste ici.
 
-Deux limites principales ressortent, discutées en détail dans le rapport : un **taux de fausses alarmes élevé** (27,3 % des connexions normales classées à tort comme attaques pour le Random Forest optimisé) et un **score de validation croisée optimiste** par rapport au test. Les perspectives retenues sont le réglage du seuil de décision sur un jeu de validation séparé, la déduplication des données, la construction d'un unique `Pipeline` scikit-learn (préprocesseur + modèle) pour supprimer toute fuite dans la validation croisée, et l'extension du benchmark à des modèles de boosting (XGBoost) ainsi qu'à la classification multiclasse sur `attack_cat` pour mieux évaluer la détection des catégories d'attaques les plus rares (`Worms`, `Shellcode`, `Backdoor`).
+Deux limites principales ressortent, discutées en détail dans le rapport : un **taux de fausses alarmes élevé** (24 % à 31 % des connexions normales classées à tort comme attaques selon le modèle) et un **score de validation croisée optimiste** par rapport au test (jusqu'à 0,9655 en validation croisée pour XGBoost, contre 0,89 sur le test). Les perspectives retenues sont le réglage du seuil de décision sur un jeu de validation séparé, la déduplication des données, la construction d'un unique `Pipeline` scikit-learn (préprocesseur + modèle) pour supprimer toute fuite dans la validation croisée, et la classification multiclasse sur `attack_cat` pour mieux évaluer la détection des catégories d'attaques les plus rares (`Worms`, `Shellcode`, `Backdoor`).
