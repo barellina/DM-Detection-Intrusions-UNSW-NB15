@@ -1,0 +1,11 @@
+Categorie,Effectif (test),Bien classees,Taux
+Worms,44,44,1.0
+Shellcode,378,376,0.9947
+Backdoor,583,583,1.0
+Analysis,677,665,0.9823
+Reconnaissance,3496,3492,0.9989
+DoS,4089,4078,0.9973
+Fuzzers,6062,5406,0.8918
+Exploits,11132,11070,0.9944
+Generic,18871,18867,0.9998
+Normal,37000,27275,0.7372
