@@ -197,6 +197,25 @@ Résultats sur le jeu de test (82 332 lignes), triés par F1-score décroissant 
 
 XGBoost (optimisé) obtient le **meilleur ROC-AUC de tous les modèles testés (0,9839)** et un F1-score quasi identique à celui du Random Forest, pour un temps d'entraînement nettement plus court (5,1 s contre 21 à 32 s pour le Random Forest). Sa matrice de confusion (82 332 lignes de test) : 27 275 vrais négatifs, 9 725 faux positifs, 751 faux négatifs, 44 581 vrais positifs (taux de fausses alarmes de 26,3 %, légèrement meilleur que le Random Forest optimisé).
 
+### Détection par catégorie d'attaque (attaques rares)
+
+À la demande du correcteur, nous mesurons avec XGBoost (optimisé) le taux de détection correcte pour chacun des dix types de connexion du jeu de test, y compris les catégories les plus rares :
+
+| Catégorie | Effectif (test) | Bien classées | Taux |
+|---|---|---|---|
+| Normal | 37 000 | 27 275 | 73,7 % (connexions correctement reconnues comme normales) |
+| Generic | 18 871 | 18 867 | 99,98 % |
+| Exploits | 11 132 | 11 070 | 99,44 % |
+| Fuzzers | 6 062 | 5 406 | 89,18 % |
+| DoS | 4 089 | 4 078 | 99,73 % |
+| Reconnaissance | 3 496 | 3 492 | 99,89 % |
+| Analysis | 677 | 665 | 98,23 % |
+| **Backdoor** | 583 | 583 | **100 %** |
+| **Shellcode** | 378 | 376 | **99,47 %** |
+| **Worms** | 44 | 44 | **100 %** |
+
+**Résultat notable : les catégories les plus rares (Worms, Backdoor, Shellcode) sont détectées quasiment parfaitement** (99,5 % à 100 %), malgré leur très faible effectif dans l'entraînement (130 à 1 746 lignes). La catégorie la moins bien détectée est paradoxalement Fuzzers (89,18 %), une catégorie pourtant bien représentée (18 184 lignes en entraînement) — ses connexions ressemblent probablement davantage au trafic normal que celles des autres attaques. Pour `Normal`, le taux de 73,7 % reflète le taux de fausses alarmes déjà discuté (26,3 % de connexions normales classées à tort comme attaques).
+
 ### Choix d'optimisation des hyperparamètres
 
 Chaque modèle réglable est optimisé par `GridSearchCV` (grille exhaustive) ou `RandomizedSearchCV` (tirage aléatoire), avec validation croisée stratifiée à **5 plis** et le F1-score comme critère (Zero-R est exempté, conformément au cahier des charges). Pour K-NN, le Random Forest et le SVM, dont le coût de calcul est élevé, la recherche est faite sur un sous-échantillon stratifié du jeu d'entraînement, puis le meilleur réglage est réentraîné sur l'ensemble du train (K-NN, Random Forest) ou sur 50 000 lignes (SVM) avant l'évaluation finale sur le test.
@@ -217,4 +236,4 @@ Ces scores de validation croisée (environ 0,96 pour les quatre meilleurs modèl
 
 Le **Random Forest optimisé** reste pour l'instant le modèle intégré à l'application, car il a été le premier validé dans l'interface Streamlit. **XGBoost (optimisé)**, ajouté dans un second temps, obtient cependant d'aussi bons résultats (F1 quasi identique, meilleur ROC-AUC, 4 à 6 fois plus rapide à entraîner) et constitue un candidat sérieux pour une future version de l'application. Les modèles à base d'arbres (Random Forest, arbre de décision, XGBoost) dominent largement Naïve Bayes, dont l'hypothèse d'indépendance des variables est peu réaliste ici.
 
-Deux limites principales ressortent, discutées en détail dans le rapport : un **taux de fausses alarmes élevé** (24 % à 31 % des connexions normales classées à tort comme attaques selon le modèle) et un **score de validation croisée optimiste** par rapport au test (jusqu'à 0,9655 en validation croisée pour XGBoost, contre 0,89 sur le test). Les perspectives retenues sont le réglage du seuil de décision sur un jeu de validation séparé, la déduplication des données, la construction d'un unique `Pipeline` scikit-learn (préprocesseur + modèle) pour supprimer toute fuite dans la validation croisée, et la classification multiclasse sur `attack_cat` pour mieux évaluer la détection des catégories d'attaques les plus rares (`Worms`, `Shellcode`, `Backdoor`).
+Deux limites principales ressortent, discutées en détail dans le rapport : un **taux de fausses alarmes élevé** (24 % à 31 % des connexions normales classées à tort comme attaques selon le modèle) et un **score de validation croisée optimiste** par rapport au test (jusqu'à 0,9655 en validation croisée pour XGBoost, contre 0,89 sur le test). Les perspectives retenues sont le réglage du seuil de décision sur un jeu de validation séparé, la déduplication des données, la construction d'un unique `Pipeline` scikit-learn (préprocesseur + modèle) pour supprimer toute fuite dans la validation croisée, et l'ajout de la courbe ROC de XGBoost au graphique comparatif (actuellement, seul son ROC-AUC figure dans le tableau). La détection par catégorie d'attaque, y compris les plus rares, est désormais analysée ci-dessus : XGBoost les détecte quasiment parfaitement.
