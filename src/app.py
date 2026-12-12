@@ -800,7 +800,7 @@ def afficher_resultats_lot(donnees, probabilites, seuil):
 def page_prediction_lot():
     st.title("📦 Prédiction par lot")
     st.write(
-        "Importe un fichier CSV de connexions réseau au format UNSW-NB15 : le modèle (Random Forest "
+        "Importe un fichier CSV de connexions réseau au format UNSW-NB15 : le modèle (XGBOOST "
         "optimisé) calcule la probabilité d'attaque de chaque ligne, puis tu télécharges les prédictions. "
         "Si le fichier contient la colonne `label`, la page évalue aussi le modèle."
     )
@@ -899,7 +899,7 @@ def importances_modele(_preprocesseur, _modele):
 def page_prediction():
     st.title("🎯 Prédiction d'une connexion")
     st.write(
-        "Renseigne les caractéristiques d'une connexion réseau : le modèle (Random Forest optimisé) "
+        "Renseigne les caractéristiques d'une connexion réseau : le modèle (XGBOOST optimisé) "
         "estime la probabilité qu'il s'agisse d'une **attaque**."
     )
 
@@ -997,7 +997,7 @@ def page_prediction():
             alt.Chart(importances)
             .mark_bar(color=COULEUR_NEUTRE)
             .encode(
-                x=alt.X("Importance:Q", title="Importance (Random Forest)"),
+                x=alt.X("Importance:Q", title="Importance (XGBOOST)"),
                 y=alt.Y("Variable:N", sort="-x", title=None),
                 tooltip=["Variable", alt.Tooltip("Importance:Q", format=".3f")],
             )
