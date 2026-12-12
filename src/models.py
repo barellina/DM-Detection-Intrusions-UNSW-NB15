@@ -11,7 +11,7 @@ DOSSIER_MODELES = Path(__file__).resolve().parent.parent / "models"
 def charger_modele():
     
     preprocesseur = joblib.load(DOSSIER_MODELES / "preprocessor.joblib")
-    modele = joblib.load(DOSSIER_MODELES / "rf_optimise.joblib")
+    modele = joblib.load(DOSSIER_MODELES / "xgboost_optimise.joblib")
     with open(DOSSIER_MODELES / "valeurs_defaut.json", encoding="utf-8") as fichier:
         infos = json.load(fichier)
     return preprocesseur, modele, infos
